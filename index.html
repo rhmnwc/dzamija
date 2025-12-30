@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Spotify Player</title>
+    <style>
+        /* --- Reset & Base Styles --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: #000; /* Outer background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: white;
+        }
+
+        /* --- iPhone 15 Frame --- */
+        .iphone-frame {
+            width: 100%;
+            max-width: 393px; /* iPhone 15 width */
+            height: 852px; /* iPhone 15 height */
+            background: linear-gradient(180deg, #2b2b2b 0%, #121212 100%);
+            border-radius: 0; /* Full screen on mobile */
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            padding: 20px 24px;
+            box-shadow: 0 0 0 10px #333; /* Bezel for desktop view */
+        }
+
+        /* Only add border radius if viewing on desktop */
+        @media (min-width: 400px) {
+            .iphone-frame {
+                border-radius: 40px;
+            }
+        }
+
+        /* --- Dynamic Island (Top Visual) --- */
+        .dynamic-island {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 120px;
+            height: 35px;
+            background-color: black;
+            border-radius: 20px;
+            z-index: 10;
+        }
+
+        /* --- Header --- */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 40px;
+            margin-bottom: 30px;
+        }
+
+        .icon-btn {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            padding: 5px;
+        }
+
+        /* --- Album Art --- */
+        .album-art-container {
+            width: 100%;
+            aspect-ratio: 1/1;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+            margin-bottom: 30px;
+            background: #333; /* Placeholder color */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .album-art-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* --- Track Info --- */
+        .track-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 30px;
+        }
+
+        .track-details {
+            flex: 1;
+            margin-right: 20px;
+        }
+
+        .track-title {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .track-artist {
+            font-size: 14px;
+            color: #b3b3b3;
+            font-weight: 400;
+        }
+
+        /* --- Progress Bar --- */
+        .progress-container {
+            margin-bottom: 30px;
+            width: 100%;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        input[type=range]:focus {
+            outline: none;
+        }
+
+        /* Track */
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            background: #4d4d4d;
+            border-radius: 2px;
+        }
+        
+        /* Thumb (The handle) */
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px;
+            width: 12px;
+            border-radius: 50%;
+            background: #fff;
+            margin-top: -4px; /* Center thumb on track */
+            box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .time-stamps {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #b3b3b3;
+            margin-top: 8px;
+        }
+
+        /* --- Controls --- */
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 40px;
+        }
+
+        .play-btn {
+            width: 70px;
+            height: 70px;
+            background-color: #fff;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .play-btn:active {
+            transform: scale(0.95);
+        }
+
+        .control-icon {
+            color: #b3b3b3;
+            width: 32px;
+            height: 32px;
+        }
+
+        .play-icon {
+            color: #000;
+            width: 28px;
+            height: 28px;
+            margin-left: 2px; /* Visual centering fix */
+        }
+
+        /* --- Footer --- */
+        .footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 10px;
+            color: #b3b3b3;
+        }
+
+        .player-bar-icon {
+            width: 24px;
+            height: 24px;
+        }
+
+        /* SVG Coloring */
+        .spotify-green {
+            color: #1db954;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="iphone-frame">
+        <!-- Visual: Dynamic Island -->
+        <div class="dynamic-island"></div>
+
+        <!-- Hidden Audio Element -->
+        <audio id="audio-player" src="song.mp3"></audio>
+
+        <!-- Header -->
+        <div class="header">
+            <button class="icon-btn">
+                <!-- Chevron Down -->
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <span style="font-size: 12px; font-weight: 700; letter-spacing: 1px;">NOW PLAYING FROM YOUR LIBRARY</span>
+            <button class="icon-btn">
+                <!-- Three Dots -->
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            </button>
+        </div>
+
+        <!-- Album Art (Updated to look for local file cover.jpg) -->
+        <div class="album-art-container">
+            <!-- This looks for a file named cover.jpg in the same folder -->
+            <img src="cover.jpg" alt="Dzamija Cover" onerror="this.style.display='none'; this.parentElement.style.backgroundColor='white'; this.parentElement.innerHTML='<span style=\'color:black\'>Image not found<br><small>Save image as cover.jpg</small></span>'">
+        </div>
+
+        <!-- Track Info -->
+        <div class="track-info">
+            <div class="track-details">
+                <div class="track-title">Dzamija</div>
+                <div class="track-artist">Emir</div>
+            </div>
+            <button class="icon-btn">
+                <!-- Heart -->
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            </button>
+        </div>
+
+        <!-- Progress -->
+        <div class="progress-container">
+            <input type="range" id="seek-slider" min="0" max="100" value="0">
+            <div class="time-stamps">
+                <span id="current-time">0:00</span>
+                <span id="duration">0:00</span>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+            <!-- Shuffle -->
+            <button class="icon-btn">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+            </button>
+            
+            <!-- Previous -->
+            <button class="icon-btn">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+
+            <!-- Play/Pause -->
+            <button class="play-btn" id="play-btn">
+                <!-- Play Icon -->
+                <svg id="icon-play" class="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                <!-- Pause Icon (Hidden) -->
+                <svg id="icon-pause" class="play-icon" viewBox="0 0 24 24" fill="currentColor" style="display: none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </button>
+
+            <!-- Next -->
+            <button class="icon-btn">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+
+            <!-- Repeat -->
+            <button class="icon-btn">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            </button>
+        </div>
+
+        <!-- Footer Icons -->
+        <div class="footer">
+            <button class="icon-btn">
+                <svg class="player-bar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            </button>
+            <button class="icon-btn">
+                <svg class="player-bar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="15" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/></svg>
+            </button>
+            <button class="icon-btn">
+                <svg class="player-bar-icon spotify-green" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2-.299.421-1.02.599-1.559.24z"/></svg>
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        const audio = document.getElementById('audio-player');
+        const playBtn = document.getElementById('play-btn');
+        const iconPlay = document.getElementById('icon-play');
+        const iconPause = document.getElementById('icon-pause');
+        const seekSlider = document.getElementById('seek-slider');
+        const currentTimeEl = document.getElementById('current-time');
+        const durationEl = document.getElementById('duration');
+
+        // Play/Pause Logic
+        playBtn.addEventListener('click', () => {
+            if (audio.paused) {
+                audio.play();
+            } else {
+                audio.pause();
+            }
+        });
+
+        audio.addEventListener('play', () => {
+            iconPlay.style.display = 'none';
+            iconPause.style.display = 'block';
+        });
+
+        audio.addEventListener('pause', () => {
+            iconPlay.style.display = 'block';
+            iconPause.style.display = 'none';
+        });
+
+        // Update Time & Slider
+        audio.addEventListener('timeupdate', () => {
+            const currentTime = audio.currentTime;
+            const duration = audio.duration;
+            
+            if (duration) {
+                seekSlider.value = (currentTime / duration) * 100;
+                currentTimeEl.innerText = formatTime(currentTime);
+                durationEl.innerText = formatTime(duration);
+            }
+        });
+
+        // Seek Logic
+        seekSlider.addEventListener('input', () => {
+            const duration = audio.duration;
+            audio.currentTime = (seekSlider.value / 100) * duration;
+        });
+
+        // Formatting Time Helper
+        function formatTime(seconds) {
+            const min = Math.floor(seconds / 60);
+            const sec = Math.floor(seconds % 60);
+            return `${min}:${sec < 10 ? '0' : ''}${sec}`;
+        }
+    </script>
+</body>
+</html>
